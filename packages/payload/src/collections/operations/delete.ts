@@ -321,10 +321,10 @@ export const deleteOperation = async <
         beginFileOperationScope({ req })
       }
 
-      let rollbackHierarchy: (() => void) | undefined
+      let rollbackHierarchyTracking: (() => void) | undefined
       try {
         const docShouldCommit = await initTransaction(req)
-        rollbackHierarchy = hierarchyScope?.checkpoint()
+        rollbackHierarchyTracking = hierarchyScope?.createTrackingRollback()
 
         await checkDocumentLockStatus({
           id: doc.id,
@@ -387,7 +387,7 @@ export const deleteOperation = async <
         return result
       } catch (error) {
         await killTransaction(req)
-        rollbackHierarchy?.()
+        rollbackHierarchyTracking?.()
         if (hasIndividualFileScope) {
           await abortFileOperationScope({ req })
         }
@@ -624,7 +624,7 @@ export const deleteOperation = async <
     }
     throw error
   } finally {
-    hierarchyScope?.end()
+    hierarchyScope?.close()
     const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
       | Set<string>
       | undefined
