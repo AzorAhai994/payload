@@ -66,7 +66,7 @@ export const createMergeLedger = async ({
     collection: branchMergesCollectionSlug,
     data: {
       branch,
-      ...(payload.config.branching.tenant ? { branchID: String(branchID) } : {}),
+      ...(payload.config.branching.scope ? { branchID: String(branchID) } : {}),
       changes,
       mergedByCollection: req.user?.collection,
       mergedByID: req.user?.id === undefined ? undefined : String(req.user.id),

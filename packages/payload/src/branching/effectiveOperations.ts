@@ -5,7 +5,7 @@ import { APIError, Forbidden } from '../errors/index.js'
 import { batchProcessing } from '../utilities/batchProcessing.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
 import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
-import { assertTenantOwner, getBranchTenant } from './tenant.js'
+import { assertScopeOwner, getBranchScopeID } from './scope.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 
 const effectiveOperationReadBatchSize = 400
@@ -69,8 +69,8 @@ export const resolveEffectiveOperations = async ({
   payload: Payload
   req: PayloadRequest
 }): Promise<ResolvedChange[]> => {
-  const tenant = payload.config?.branching?.tenant
-  const owner = tenant && changes.length ? await getBranchTenant({ branch, req }) : undefined
+  const scope = payload.config?.branching?.scope
+  const owner = scope && changes.length ? await getBranchScopeID({ branch, req }) : undefined
   const shadowsByChange = await readChangeShadows({ branch, changes, owner, payload, req })
   const resolved: ResolvedChange[] = []
 
@@ -95,11 +95,11 @@ export const resolveEffectiveOperations = async ({
       req,
       shadow,
     })
-    if (tenant && owner !== undefined) {
-      assertTenantOwner({ data: shadow, fieldName: tenant.fieldName, owner, req })
+    if (scope && owner !== undefined) {
+      assertScopeOwner({ data: shadow, fieldName: scope.field.name, owner, req })
       for (const write of writes) {
         if (write.operation !== 'delete') {
-          assertTenantOwner({ data: write.data, fieldName: tenant.fieldName, owner, req })
+          assertScopeOwner({ data: write.data, fieldName: scope.field.name, owner, req })
         }
       }
     }
@@ -176,9 +176,9 @@ const readChangeShadows = async ({
         }
 
         // Recheck main at preview, after beforeMerge and again immediately before
-        // each write. A multi-tenant editor may have access to a moved target.
-        const tenant = payload.config?.branching?.tenant
-        if (tenant && owner !== undefined && existingDocumentIDs.length) {
+        // each write. A user may still have access after a transfer.
+        const scope = payload.config?.branching?.scope
+        if (scope && owner !== undefined && existingDocumentIDs.length) {
           const targets = await payload.db.count({
             branch: false,
             collection: collectionSlug,
@@ -187,7 +187,7 @@ const readChangeShadows = async ({
               and: [
                 { [branchField]: { equals: MAIN_BRANCH } },
                 { id: { in: existingDocumentIDs } },
-                { [tenant.fieldName]: { equals: owner } },
+                { [scope.field.name]: { equals: owner } },
               ],
             },
           })

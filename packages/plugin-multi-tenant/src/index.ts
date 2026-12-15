@@ -1,7 +1,7 @@
 import type { AcceptedLanguages } from '@payloadcms/translations'
-import type { Block, CollectionConfig } from 'payload'
+import type { Block, CollectionConfig, CollectionSlug } from 'payload'
 
-import { definePlugin } from 'payload'
+import { branchesCollectionSlug, definePlugin, Forbidden } from 'payload'
 import { hasAutosaveEnabled } from 'payload/shared'
 
 import type { MultiTenantPluginConfig } from './types.js'
@@ -158,6 +158,29 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
        */
       if (collection.slug === tenantsCollectionSlug) {
         tenantCollection = collection
+
+        if (incomingConfig.branching) {
+          // A tenant must outlive all its branches, even when ordinary cleanup is disabled.
+          collection = {
+            ...collection,
+            hooks: {
+              ...collection.hooks,
+              beforeDelete: [
+                async ({ id, req }) => {
+                  const branch = await req.payload.db.findOne({
+                    collection: branchesCollectionSlug,
+                    req,
+                    where: { [tenantFieldName]: { equals: id } },
+                  })
+                  if (branch) {
+                    throw new Forbidden(req.t)
+                  }
+                },
+                ...(collection.hooks?.beforeDelete ?? []),
+              ],
+            },
+          }
+        }
 
         if (pluginConfig.useTenantsCollectionAccess !== false) {
           /**
@@ -444,17 +467,25 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
     })
 
     if (incomingConfig.branching) {
+      if (typeof incomingConfig.branching === 'object' && incomingConfig.branching.scope) {
+        throw new Error(
+          'The multi-tenant plugin requires its own branching.scope. Remove the other scope provider.',
+        )
+      }
+      // Config slugs are strings until types are generated. Both the owner and the
+      // participating collections were matched against the registered collections above.
+      const ownerSlug = tenantCollection.slug as CollectionSlug
       incomingConfig.branching = {
         ...(typeof incomingConfig.branching === 'object' ? incomingConfig.branching : {}),
-        tenant: {
-          collections: multiTenantCollectionsFound,
-          fieldName: tenantFieldName,
-          getSelectedTenant: ({ req }) =>
-            getTenantFromCookie(
-              req.headers,
-              getCollectionIDType({ collectionSlug: tenantsCollectionSlug, payload: req.payload }),
-            ),
-          getTenantIDs: ({ req: { user } }) => {
+        scope: {
+          collections: multiTenantCollectionsFound as CollectionSlug[],
+          field: {
+            name: tenantFieldName,
+            type: 'relationship',
+            label: pluginConfig.tenantField?.label,
+            relationTo: ownerSlug,
+          },
+          getAccessibleScopes: ({ req: { user } }) => {
             if (!user || user.collection !== adminUsersCollection.slug) {
               return []
             }
@@ -462,7 +493,12 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
               ? null
               : getUserTenantIDs(user, { tenantsArrayFieldName, tenantsArrayTenantFieldName })
           },
-          tenantsSlug: tenantCollection.slug,
+          getCurrentScope: ({ req }) =>
+            getTenantFromCookie(
+              req.headers,
+              getCollectionIDType({ collectionSlug: ownerSlug, payload: req.payload }),
+            ),
+          sharedContent: 'readOnly',
         },
       }
     }

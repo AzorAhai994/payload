@@ -27,7 +27,7 @@ export const GlobalViewRedirect = async (args: Args) => {
       )
     }
     const headers = await args.server.getHeaders()
-    const req = args.payload.config.branching.tenant ? args.req : undefined
+    const req = args.payload.config.branching.scope ? args.req : undefined
     const redirectRoute = await getGlobalViewRedirect({
       slug: collectionSlug,
       docID: args.docID,

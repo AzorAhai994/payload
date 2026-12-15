@@ -1561,6 +1561,7 @@ export { resolveBranchDelete, willBranchAbsorbDelete } from './branching/tombsto
 export type {
   BranchingConfig,
   BranchOperation,
+  BranchScope,
   MergeableChange,
   MergeApplicationOutcome,
   MergeCleanupOutcome,

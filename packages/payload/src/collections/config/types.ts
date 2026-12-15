@@ -125,7 +125,7 @@ export type AuthOperationsFromCollectionSlug<TSlug extends CollectionSlug> =
 
 export type RequiredDataFromCollection<TData extends JsonObject> = MarkOptional<
   TData,
-  // The branch is stamped by Payload, including on tenant-owned content.
+  // The branch is stamped by Payload, including on scoped content.
   | ('_branchDocID' extends keyof TData ? '_branch' : never)
   | 'collection'
   | 'createdAt'

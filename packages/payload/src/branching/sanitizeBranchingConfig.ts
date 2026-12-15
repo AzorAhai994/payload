@@ -71,7 +71,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       plugin.slug === '@payloadcms/plugin-multi-tenant' && plugin.options?.enabled !== false,
   )
 
-  if (isMultiTenantPluginEnabled && !branching.tenant) {
+  if (isMultiTenantPluginEnabled && !branching.scope) {
     // Config sanitization runs before the Payload logger is initialized.
     // oxlint-disable-next-line no-console
     console.warn(
@@ -95,6 +95,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
   }
 
   const branchableCollections = new Set<string>()
+  const scopedCollections = new Set<string>(branching.scope?.collections)
 
   for (const collection of config.collections ?? []) {
     const { slug } = collection
@@ -125,22 +126,22 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       continue
     }
 
-    const tenant = branching.tenant
-    if (tenant) {
-      if (slug === tenant.tenantsSlug || !tenant.collections.includes(slug)) {
+    const scope = branching.scope
+    if (scope) {
+      if (slug === scope.field.relationTo || !scopedCollections.has(slug)) {
         continue
       }
 
-      // A tenant branch cannot publish a row owned by several tenants.
+      // A scoped branch can publish only content with a single stored owner.
       const owner = flattenTopLevelFields(collection.fields).find(
-        (field) => field.name === tenant.fieldName,
+        (field) => field.name === scope.field.name,
       )
       if (
         owner?.type !== 'relationship' ||
         owner.hasMany ||
         owner.localized ||
         owner.virtual ||
-        owner.relationTo !== tenant.tenantsSlug
+        owner.relationTo !== scope.field.relationTo
       ) {
         continue
       }
@@ -152,7 +153,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
   const branchableGlobals = new Set<string>()
 
   for (const global of config.globals ?? []) {
-    if (branching.tenant || explicitlyExcluded.has(global.slug) || global.branching === false) {
+    if (branching.scope || explicitlyExcluded.has(global.slug) || global.branching === false) {
       continue
     }
 
@@ -165,7 +166,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
     branchableGlobals,
     enabled: true,
     hooks: branching.hooks,
-    tenant: branching.tenant,
+    scope: branching.scope,
     validate: branching.validate ?? defaultBranchMergeValidation,
   }
 }

@@ -35,7 +35,7 @@ import {
 } from '../preflight.js'
 import { readCollectionMergeSnapshot } from '../readMergeSnapshot.js'
 import { refreshBranchState } from '../resolveBranch.js'
-import { assertTenantOwner, getBranchTenant } from '../tenant.js'
+import { assertScopeOwner, getBranchScopeID } from '../scope.js'
 import { branchField, branchParentField, MAIN_BRANCH } from '../types.js'
 import { createMainBranchRequest } from '../validation.js'
 import { applyChange, applyGlobalChange } from './applyMergeChange.js'
@@ -227,8 +227,8 @@ export const executeMerge = async ({
   req: PayloadRequest
   result: MergeResult
 }): Promise<MergeResult> => {
-  const tenant = payload.config.branching.tenant
-  const owner = tenant ? await getBranchTenant({ branch, req }) : undefined
+  const scope = payload.config.branching.scope
+  const owner = scope ? await getBranchScopeID({ branch, req }) : undefined
   const ledger = await createMergeLedger({
     branch,
     branchID: branchDoc.id,
@@ -258,12 +258,12 @@ export const executeMerge = async ({
     req: writeReq,
   }) => {
     if (
-      tenant &&
+      scope &&
       owner !== undefined &&
       collectionSlug &&
       payload.config.branching.branchableCollections.has(collectionSlug)
     ) {
-      assertTenantOwner({ data, fieldName: tenant.fieldName, owner, req: writeReq })
+      assertScopeOwner({ data, fieldName: scope.field.name, owner, req: writeReq })
     }
     if (
       await hasUnavailableBranchCreatedDependency({

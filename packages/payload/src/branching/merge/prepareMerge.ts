@@ -109,7 +109,7 @@ export const prepareMerge = async ({
   const pendingGlobals = selectedChanges.filter(
     (change) => change.entityType === 'global',
   ) as PreparedBranchChange[]
-  if (payload.config.branching.tenant && pendingGlobals.length) {
+  if (payload.config.branching.scope && pendingGlobals.length) {
     throw new Forbidden(req.t)
   }
   const resolved = await resolveEffectiveOperations({ branch, changes: pending, payload, req })

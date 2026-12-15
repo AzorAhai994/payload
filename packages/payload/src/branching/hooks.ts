@@ -7,7 +7,7 @@ import type {
 
 import { assertBranchWritable } from './assertBranchWritable.js'
 import { addToBranchManifest, refreshRequestDataLoader, resolveBranch } from './resolveBranch.js'
-import { assertTenantOwner, getBranchTenant } from './tenant.js'
+import { assertScopeOwner, getBranchScopeID } from './scope.js'
 import { branchChangesCollectionSlug, branchField, MAIN_BRANCH } from './types.js'
 
 /**
@@ -96,13 +96,13 @@ export const assertBranchWritableBeforeCollectionWrite: CollectionBeforeOperatio
 
   await assertBranchWritable({ branch, req })
 
-  const tenant = req.payload.config.branching.tenant
-  if (tenant && 'data' in args && args.data && typeof args.data === 'object') {
-    const owner = await getBranchTenant({ branch, req })
-    if (operation === 'create' && !(tenant.fieldName in args.data)) {
-      args.data = { ...args.data, [tenant.fieldName]: owner }
-    } else if (tenant.fieldName in args.data) {
-      assertTenantOwner({ data: args.data, fieldName: tenant.fieldName, owner, req })
+  const scope = req.payload.config.branching.scope
+  if (scope && 'data' in args && args.data && typeof args.data === 'object') {
+    const owner = await getBranchScopeID({ branch, req })
+    if (operation === 'create' && !(scope.field.name in args.data)) {
+      args.data = { ...args.data, [scope.field.name]: owner }
+    } else if (scope.field.name in args.data) {
+      assertScopeOwner({ data: args.data, fieldName: scope.field.name, owner, req })
     }
   }
 

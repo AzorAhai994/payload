@@ -11,7 +11,7 @@ import {
   resolveBranch,
 } from './resolveBranch.js'
 import { resolveBranchRowID } from './resolveBranchRowID.js'
-import { getBranchTenant, tenantWhere } from './tenant.js'
+import { getBranchScopeID, scopeWhere } from './scope.js'
 import {
   branchChangesCollectionSlug,
   branchField,
@@ -163,8 +163,8 @@ export const resolveBranchVersionQuery = async ({
     return buildBranchVersionQuery({ branch, deletedIDs: [], shadowedIDs: [], where })
   }
 
-  if (branching.tenant) {
-    await getBranchTenant({ branch, req: req as PayloadRequest })
+  if (branching.scope) {
+    await getBranchScopeID({ branch, req: req as PayloadRequest })
   }
   const manifest = await loadBranchManifest(req as PayloadRequest)
   const shadowedIDs = manifest.get(collectionSlug) ?? []
@@ -174,7 +174,7 @@ export const resolveBranchVersionQuery = async ({
     branch,
     deletedIDs,
     shadowedIDs,
-    where: tenantWhere({ branch, req: req!, version: true, where }),
+    where: scopeWhere({ branch, req: req!, version: true, where }),
   })
 }
 
@@ -217,7 +217,7 @@ export const resolveBranchVersionQuerySync = ({
     branch,
     deletedIDs,
     shadowedIDs,
-    where: tenantWhere({ branch, req: req!, version: true, where }),
+    where: scopeWhere({ branch, req: req!, version: true, where }),
   })
 }
 
@@ -260,11 +260,11 @@ export const resolveBranchVersionHistoryQuery = async ({
     return { and: [...base, { [branchField]: { equals: MAIN_BRANCH } }] }
   }
 
-  if (branching.tenant) {
-    await getBranchTenant({ branch, req: req as PayloadRequest })
+  if (branching.scope) {
+    await getBranchScopeID({ branch, req: req as PayloadRequest })
   }
   const rewritten = rewriteBranchVersionParents(
-    tenantWhere({ branch, req: req!, version: true, where }),
+    scopeWhere({ branch, req: req!, version: true, where }),
   )
   const base = rewritten && Object.keys(rewritten).length ? [rewritten] : []
   const requestedParentIDs = findVersionHistoryParentIDs({ where })

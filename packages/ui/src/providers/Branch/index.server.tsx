@@ -29,11 +29,13 @@ export const RenderBranchProvider = async ({
     return children
   }
 
-  const tenant = payload.config.branching.tenant
-  const assigned = tenant?.getTenantIDs({ req })
-  const selectedTenant =
-    tenant?.getSelectedTenant({ req }) ?? (assigned?.length === 1 ? assigned[0] : undefined)
-  if (tenant && selectedTenant == null && resolveBranch({ req }) === MAIN_BRANCH) {
+  const scope = payload.config.branching.scope
+  const selected = await scope?.getCurrentScope?.({ req })
+  const accessible = selected == null ? await scope?.getAccessibleScopes({ req }) : undefined
+  const scopeID = selected ?? (accessible?.length === 1 ? accessible[0] : undefined)
+  const branchScope =
+    scope && scopeID != null ? { id: scopeID, fieldName: scope.field.name } : undefined
+  if (scope && !branchScope && resolveBranch({ req }) === MAIN_BRANCH) {
     return children
   }
 
@@ -61,7 +63,7 @@ export const RenderBranchProvider = async ({
       // no way back onto it to use it.
       where: {
         status: { not_equals: 'closed' },
-        ...(selectedTenant != null ? { tenant: { equals: selectedTenant } } : {}),
+        ...(branchScope ? { [branchScope.fieldName]: { equals: branchScope.id } } : {}),
       },
     })
 
@@ -93,7 +95,7 @@ export const RenderBranchProvider = async ({
         where: {
           and: [
             { taskSlug: { equals: 'scheduleMerge' } },
-            ...(tenant ? [{ 'input.branchID': { in: branches.map(({ id }) => String(id)) } }] : []),
+            ...(scope ? [{ 'input.branchID': { in: branches.map(({ id }) => String(id)) } }] : []),
             // eslint-disable-next-line react/purity -- This async server component queries schedules relative to the current request.
             { waitUntil: { greater_than: new Date() } },
           ],
@@ -130,7 +132,7 @@ export const RenderBranchProvider = async ({
           ? new URL(req.url, payload.config.serverURL || 'http://payload.local').origin
           : undefined
       }
-      tenantID={selectedTenant}
+      scope={branchScope}
     >
       {children}
     </BranchProvider>

@@ -101,7 +101,7 @@ export const assertBranchReadable = async ({
     throw new Forbidden(req.t)
   }
 
-  if (branching.tenant) {
+  if (branching.scope) {
     setBranchRow({ branch, req, row: docs[0]! })
   }
 

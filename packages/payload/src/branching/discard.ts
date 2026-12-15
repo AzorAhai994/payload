@@ -21,8 +21,8 @@ import { assertBranchActionAccess } from './assertBranchActionAccess.js'
 import { assertBranchCreatedDocumentsUnreferenced } from './assertBranchCreatedDocumentsUnreferenced.js'
 import { assertBranchWritable } from './assertBranchWritable.js'
 import { refreshBranchState, resetBranchState, withoutBranch } from './resolveBranch.js'
+import { assertScopeOwner, getBranchScopeID } from './scope.js'
 import { selectBranchChanges } from './selectBranchChanges.js'
-import { assertTenantOwner, getBranchTenant } from './tenant.js'
 import {
   branchChangesCollectionSlug,
   branchDocIDField,
@@ -186,12 +186,12 @@ const discardBranchChangesInternal = async (
     const ignoredGlobalOwnerBranches = new Map<string, Set<string>>()
     const ignoredOwnerRowIDs = new Map<string, Set<number | string>>()
 
-    const tenant = payload.config.branching.tenant
-    const owner = tenant ? await getBranchTenant({ branch, req }) : undefined
+    const scope = payload.config.branching.scope
+    const owner = scope ? await getBranchScopeID({ branch, req }) : undefined
 
     for (const change of applicable) {
       if (
-        tenant &&
+        scope &&
         !payload.config.branching.branchableCollections.has(String(change.collectionSlug))
       ) {
         throw new Forbidden(req.t)
@@ -218,8 +218,8 @@ const discardBranchChangesInternal = async (
         },
       })) as null | Record<string, unknown>
 
-      if (tenant && owner !== undefined && shadow) {
-        assertTenantOwner({ data: shadow, fieldName: tenant.fieldName, owner, req })
+      if (scope && owner !== undefined && shadow) {
+        assertScopeOwner({ data: shadow, fieldName: scope.field.name, owner, req })
       }
       shadowsByChangeID.set(String(change.id), shadow)
 

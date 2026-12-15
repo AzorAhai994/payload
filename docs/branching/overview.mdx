@@ -395,16 +395,56 @@ Content Branching supplies branch-aware content to these existing visual editing
 
 The Content Branching MVP does not support collections that define a custom `id` field. Branch copies need a separate physical ID, and Payload cannot generate one for every custom ID scheme.
 
+## Branch scopes
+
+Applications and plugins can use `branching.scope` to make each branch belong to one site, workspace or other owner. Payload adds a required, immutable relationship to `payload-branches`. Use the same field name and target collection on each participating collection. Choose a name that doesn't conflict with a built-in branch field such as `name` or `status`.
+
+For example, suppose each post has a single `site` relationship to `sites`, and users have a `sites` relationship with `hasMany: true`. A plugin can register a scope without depending on the Multi-Tenant Plugin.
+
+```ts
+import type { Plugin } from 'payload'
+
+export const siteBranches: Plugin = (config) => {
+  if (!config.branching) {
+    return config
+  }
+
+  const branching = config.branching === true ? {} : config.branching
+
+  return {
+    ...config,
+    branching: {
+      ...branching,
+      scope: {
+        collections: ['posts'],
+        field: { name: 'site', type: 'relationship', relationTo: 'sites' },
+        getAccessibleScopes: ({ req }) =>
+          (req.user?.sites ?? []).map((site) =>
+            typeof site === 'object' ? site.id : site,
+          ),
+        getCurrentScope: ({ req }) => req.headers.get('x-site'),
+        sharedContent: 'readOnly',
+      },
+    },
+  }
+}
+```
+
+- `getAccessibleScopes` returns the IDs the user may access. Return `[]` to deny all scopes or `null` to allow every scope. Branch and document access rules still apply. Scheduled merges recheck the scheduling user's access when the job runs and ignore the worker's selection.
+- `getCurrentScope` optionally selects one of those IDs for the current request. Both callbacks can be asynchronous. Use a selector your application controls and return `null` when nothing is selected. The Admin can infer a single available ID. In a custom Admin selector, call `const { setBranch } = useBranch()` from `@payloadcms/ui` during render. Call `setBranch('main')` when the selection changes.
+- `sharedContent` defaults to `'readOnly'`. Shared content includes native globals, excluded collections and collections without a matching single, stored, non-localized relationship. With `'main'`, writes to shared content immediately change main under normal access rules. Those writes cannot be discarded with the branch.
+- Supply one scope provider. Keep owner records available for the lifetime of their branches. For example, a plugin can reject deletion in the owner collection's `beforeDelete` hook while a branch references it.
+
 ## Tenant-owned branches
 
 With the [Multi-Tenant Plugin](../plugins/multi-tenant) and `branching: true`, each branch belongs to one tenant. This integration is experimental. Test it on a fresh database. There is no automatic migration for existing branches, pending changes, scheduled jobs or merge history. An older plugin that triggers the unsupported combination warning does not enforce ownership.
 
-Select a tenant in the Admin before creating a branch. Switching tenants returns you to `main`. With the Local API, supply the tenant ID on the branch record, even if you renamed the tenant field on your content collections.
+Select a tenant in the Admin before creating a branch. Switching tenants returns you to `main`. The plugin supplies `branching.scope` automatically. The default ownership field is `tenant`. If you set `tenantField: { name: 'site' }`, use `site` on both your content and the branch record. The following Local API example uses that custom name.
 
 ```ts
 const release = await payload.create({
   collection: 'payload-branches',
-  data: { name: 'alpha-summer-menu', tenant: alpha.id },
+  data: { name: 'alpha-summer-menu', site: alpha.id },
   overrideAccess: false,
   user,
 })

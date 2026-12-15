@@ -150,7 +150,7 @@ export async function getGlobalViewRedirect({
       path: redirectRoute,
       serverURL: payload.config.serverURL,
     })
-    return req?.url && payload.config.branching.tenant
+    return req?.url && payload.config.branching.scope
       ? getBranchURL({
           adminRoute: payload.config.routes.admin,
           branch: resolveBranch({ req }),

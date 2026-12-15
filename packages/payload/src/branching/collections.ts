@@ -13,7 +13,7 @@ import { discardBranchChangesBeforeBranchDeletion } from './discard.js'
 import { discardBranchHandler } from './endpoints/discard.js'
 import { mergeBranchHandler } from './endpoints/merge.js'
 import { loadBranchRow, setBranchRow } from './resolveBranch.js'
-import { branchTenantAccess, branchTenantField } from './tenant.js'
+import { branchScopeAccess, branchScopeField } from './scope.js'
 import {
   branchChangesCollectionSlug,
   branchesCollectionSlug,
@@ -31,8 +31,8 @@ const getBranchAccess = ({
   branching: SanitizedBranchingConfig
 }): CollectionConfig['access'] => {
   const read = branching.access?.readBranch ?? defaultAccess
-  const readAccess = branching.tenant
-    ? combineBranchAccess({ readAccess: read, writeAccess: branchTenantAccess })
+  const readAccess = branching.scope
+    ? combineBranchAccess({ readAccess: read, writeAccess: branchScopeAccess })
     : read
   return {
     create: branching.access?.createBranch ?? defaultAccess,
@@ -67,7 +67,7 @@ export const getBranchesCollection = (branching: SanitizedBranchingConfig): Coll
   // main documents too. That is not something to offer behind a multi-select.
   disableBulkDelete: true,
   fields: [
-    ...(branching.tenant ? [branchTenantField({ tenant: branching.tenant })] : []),
+    ...(branching.scope ? [branchScopeField({ scope: branching.scope })] : []),
     {
       name: 'name',
       type: 'text',
@@ -302,7 +302,7 @@ export const getBranchMergesCollection = (
         req.user.collection === req.payload.config.admin.user
           ? { or: [identity, legacyIdentity] }
           : identity
-      if (!branching.tenant) {
+      if (!branching.scope) {
         return actor
       }
       const { docs } = await req.payload.find({
@@ -325,7 +325,7 @@ export const getBranchMergesCollection = (
     hidden: true,
   },
   fields: [
-    ...(branching.tenant
+    ...(branching.scope
       ? [{ name: 'branchID', type: 'text' as const, index: true, required: true }]
       : []),
     {
@@ -506,7 +506,7 @@ const deleteBranchStateBeforeDelete: CollectionBeforeDeleteHook = async ({ id, r
       { taskSlug: { equals: 'scheduleMerge' } },
       { 'input.branch': { equals: branch.name } },
     ]
-    if (req.payload.config.branching.tenant) {
+    if (req.payload.config.branching.scope) {
       scheduledMergeConditions.push({ 'input.branchID': { equals: String(id) } })
     }
     const now = new Date().toISOString()
@@ -561,7 +561,7 @@ const deleteBranchStateBeforeDelete: CollectionBeforeDeleteHook = async ({ id, r
     collection: branchMergesCollectionSlug,
     overrideAccess: true,
     req,
-    where: req.payload.config.branching.tenant
+    where: req.payload.config.branching.scope
       ? { branchID: { equals: String(id) } }
       : { branch: { equals: branch.name } },
   })

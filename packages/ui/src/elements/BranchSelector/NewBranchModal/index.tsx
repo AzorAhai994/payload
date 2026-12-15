@@ -26,7 +26,7 @@ const baseClass = 'new-branch-modal'
 export const NewBranchModal: React.FC = () => {
   const { t } = useTranslation()
   const { closeModal } = useModal()
-  const { setBranch, tenantID } = useBranch()
+  const { scope, setBranch } = useBranch()
 
   const {
     config: {
@@ -61,7 +61,7 @@ export const NewBranchModal: React.FC = () => {
         {
           body: JSON.stringify({
             name: trimmedName,
-            ...(tenantID != null ? { tenant: tenantID } : {}),
+            ...(scope ? { [scope.fieldName]: scope.id } : {}),
             ...(trimmedDescription ? { description: trimmedDescription } : {}),
           }),
           headers: { 'Content-Type': 'application/json' },
@@ -107,18 +107,7 @@ export const NewBranchModal: React.FC = () => {
     } finally {
       setIsCreating(false)
     }
-  }, [
-    api,
-    closeModal,
-    description,
-    isCreating,
-    reset,
-    serverURL,
-    setBranch,
-    t,
-    tenantID,
-    trimmedName,
-  ])
+  }, [api, closeModal, description, isCreating, reset, serverURL, setBranch, t, scope, trimmedName])
 
   return (
     <DialogModal className={baseClass} closeOnBlur slug={newBranchModalSlug}>

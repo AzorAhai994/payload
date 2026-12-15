@@ -315,6 +315,7 @@ export const loadBranchRow = async ({
     return state.branchRow
   }
 
+  const scope = getBranchingConfig(req)?.scope
   const { docs } = await req.payload.find({
     collection: branchesCollectionSlug,
     depth: 0,
@@ -325,7 +326,7 @@ export const loadBranchRow = async ({
     select: {
       name: true,
       status: true,
-      ...(getBranchingConfig(req)?.tenant ? { tenant: true } : {}),
+      ...(scope ? { [scope.field.name]: true } : {}),
     },
     where: { name: { equals: branch } },
   })

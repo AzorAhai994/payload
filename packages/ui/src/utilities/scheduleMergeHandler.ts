@@ -140,7 +140,7 @@ export const getUpcomingBranchMergesHandler: ServerFunction<
     select: { waitUntil: true },
     sort: 'waitUntil',
     where: buildUpcomingMergeWhere({
-      branchID: payload.config.branching.tenant ? branch.id : undefined,
+      branchID: payload.config.branching.scope ? branch.id : undefined,
       branchName: branch.name,
     }),
   })
@@ -224,7 +224,7 @@ export const scheduleMergeHandler: ServerFunction<ScheduleMergeHandlerArgs> = as
 
       if (
         !readableBranch ||
-        (payload.config.branching.tenant &&
+        (payload.config.branching.scope &&
           (!('branchID' in input) || input.branchID !== String(readableBranch.id)))
       ) {
         throw new Forbidden(req.t)
@@ -242,7 +242,7 @@ export const scheduleMergeHandler: ServerFunction<ScheduleMergeHandlerArgs> = as
         overrideAccess: true,
         req,
         where: buildScheduledMergeCancellationWhere({
-          branchID: payload.config.branching.tenant ? readableBranch.id : undefined,
+          branchID: payload.config.branching.scope ? readableBranch.id : undefined,
           branchName: scheduledBranchName,
           jobID: deleteID,
         }),
@@ -285,7 +285,7 @@ export const scheduleMergeHandler: ServerFunction<ScheduleMergeHandlerArgs> = as
     await payload.jobs.queue({
       input: {
         branch: branchDoc.name as string,
-        ...(payload.config.branching.tenant ? { branchID: String(branchDoc.id) } : {}),
+        ...(payload.config.branching.scope ? { branchID: String(branchDoc.id) } : {}),
         changes: changes?.map(String),
         closeBranch: Boolean(closeBranch),
         user:

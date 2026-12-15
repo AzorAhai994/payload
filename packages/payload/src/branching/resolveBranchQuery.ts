@@ -9,7 +9,7 @@ import {
   peekBranchManifest,
   resolveBranch,
 } from './resolveBranch.js'
-import { getBranchTenant, tenantWhere } from './tenant.js'
+import { getBranchScopeID, scopeWhere } from './scope.js'
 import { MAIN_BRANCH } from './types.js'
 
 type Args = {
@@ -68,8 +68,8 @@ export const resolveBranchReadState = ({
   return {
     branch,
     // Native visibility queries only know the branch name. Use the shared
-    // manifest predicate when the owning tenant must constrain inherited rows too.
-    useBranching: branch !== MAIN_BRANCH && !branching.tenant,
+    // manifest predicate when the branch owner must constrain inherited rows too.
+    useBranching: branch !== MAIN_BRANCH && !branching.scope,
   }
 }
 
@@ -129,8 +129,8 @@ export const resolveBranchQuery = async ({
     })
   }
 
-  if (branching.tenant) {
-    await getBranchTenant({ branch, req: req as PayloadRequest })
+  if (branching.scope) {
+    await getBranchScopeID({ branch, req: req as PayloadRequest })
   }
   const [manifest, deletions] = await Promise.all([
     loadBranchManifest(req as PayloadRequest),
@@ -148,7 +148,7 @@ export const resolveBranchQuery = async ({
     deletedIDs,
     enabled: true,
     shadowedIDs,
-    where: tenantWhere({ branch, req, where: rewritten }),
+    where: scopeWhere({ branch, req, where: rewritten }),
   })
 }
 
@@ -202,6 +202,6 @@ export const getBranchPredicateSync = ({
     deletedIDs,
     enabled: true,
     shadowedIDs,
-    where: tenantWhere({ branch, req }),
+    where: scopeWhere({ branch, req }),
   })
 }

@@ -124,7 +124,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
         req,
         sort: 'waitUntil',
         where: buildUpcomingMergeWhere({
-          branchID: payload.config.branching.tenant ? branchID : undefined,
+          branchID: payload.config.branching.scope ? branchID : undefined,
           branchName: name,
         }),
       })

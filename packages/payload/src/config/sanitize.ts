@@ -37,7 +37,7 @@ import {
   sanitizeBranchingConfig,
 } from '../branching/sanitizeBranchingConfig.js'
 import { getScheduleMergeTask } from '../branching/schedule/job.js'
-import { protectSharedCollection, protectSharedGlobal } from '../branching/tenant.js'
+import { protectSharedCollection, protectSharedGlobal } from '../branching/scope.js'
 import { sanitizeCollection } from '../collections/config/sanitize.js'
 import { migrationsCollection } from '../database/migrations/migrationsCollection.js'
 import { DuplicateCollection, InvalidConfiguration } from '../errors/index.js'
@@ -482,6 +482,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
   // user collection has been injected above so auth detection sees it.
   const branching = sanitizeBranchingConfig(config as unknown as Config)
   config.branching = branching
+  const readOnlySharedContent = branching.scope && branching.scope.sharedContent !== 'main'
 
   for (let i = 0; i < config.collections!.length; i++) {
     if (collectionSlugs.has(config.collections![i]!.slug)) {
@@ -508,16 +509,13 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       // Mutates the collection in place. Must run before sanitizeCollection
       // below, which flattens fields and resolves compound indexes.
       injectBranchFields(config.collections![i] as unknown as CollectionConfig)
-    } else if (branching.tenant) {
+    } else if (readOnlySharedContent) {
       const collection = config.collections![i]!
       if (
         !corePayloadCollectionSlugs.some((slug) => slug === collection.slug) &&
         collection.slug !== config.kv?.kvCollection?.slug
       ) {
-        protectSharedCollection({
-          collection,
-          isTenants: collection.slug === branching.tenant.tenantsSlug,
-        })
+        protectSharedCollection({ collection })
       }
     }
 
@@ -584,7 +582,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
 
       if (branching.branchableGlobals.has(config.globals![i]!.slug)) {
         injectGlobalBranchFields(config.globals![i] as unknown as GlobalConfig)
-      } else if (branching.tenant) {
+      } else if (readOnlySharedContent) {
         protectSharedGlobal({ global: config.globals![i]! })
       }
 
@@ -620,7 +618,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
         authCollectionSlugs: config
           .collections!.filter(({ auth }) => Boolean(auth))
           .map(({ slug }) => slug),
-        tenantScoped: Boolean(branching.tenant),
+        scoped: Boolean(branching.scope),
       }),
     )
   }
