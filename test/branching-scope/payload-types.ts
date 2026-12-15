@@ -82,7 +82,7 @@ export interface Config {
     users: User;
     sites: Site;
     posts: Post;
-    shared: Shared;
+    'shared-posts': SharedPost;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-branches': PayloadBranch;
@@ -98,7 +98,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
-    shared: SharedSelect<false> | SharedSelect<true>;
+    'shared-posts': SharedPostsSelect<false> | SharedPostsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-branches': PayloadBranchesSelect<false> | PayloadBranchesSelect<true>;
@@ -114,9 +114,11 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
+    'site-header': SiteHeader;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
+    'site-header': SiteHeaderSelect<false> | SiteHeaderSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
@@ -235,9 +237,9 @@ export interface Post {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "shared".
+ * via the `definition` "shared-posts".
  */
-export interface Shared {
+export interface SharedPost {
   id: string;
   title?: string | null;
   createdBy?: {
@@ -531,8 +533,8 @@ export interface PayloadLockedDocument {
         value: string | Post;
       } | null)
     | ({
-        relationTo: 'shared';
-        value: string | Shared;
+        relationTo: 'shared-posts';
+        value: string | SharedPost;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -654,9 +656,9 @@ export interface PostsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "shared_select".
+ * via the `definition` "shared-posts_select".
  */
-export interface SharedSelect<T extends boolean = true> {
+export interface SharedPostsSelect<T extends boolean = true> {
   title?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -844,6 +846,24 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-header".
+ */
+export interface SiteHeader {
+  id: string;
+  title?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-jobs-stats".
  */
 export interface PayloadJobsStat {
@@ -859,6 +879,18 @@ export interface PayloadJobsStat {
     | null;
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-header_select".
+ */
+export interface SiteHeaderSelect<T extends boolean = true> {
+  title?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -897,7 +929,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'sites' | 'posts' | 'shared';
+    relatedCollection: 'users' | 'sites' | 'posts' | 'shared-posts';
     where?:
       | {
           [k: string]: unknown;
@@ -919,7 +951,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('users' | 'sites' | 'posts' | 'shared')[] | null;
+    excludedCollections?: ('users' | 'sites' | 'posts' | 'shared-posts')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

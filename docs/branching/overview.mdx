@@ -439,7 +439,9 @@ export const siteBranches: Plugin = (config) => {
 
 With the [Multi-Tenant Plugin](../plugins/multi-tenant) and `branching: true`, each branch belongs to one tenant. This integration is experimental. Test it on a fresh database. There is no automatic migration for existing branches, pending changes, scheduled jobs or merge history. An older plugin that triggers the unsupported combination warning does not enforce ownership.
 
-Select a tenant in the Admin before creating a branch. Switching tenants returns you to `main`. The plugin supplies `branching.scope` automatically. The default ownership field is `tenant`. If you set `tenantField: { name: 'site' }`, use `site` on both your content and the branch record. The following Local API example uses that custom name.
+The Admin shows `main` with the branch selector disabled until you select a tenant or Payload can infer your only tenant. When you edit shared content, the selector keeps showing the active branch and is disabled. Return to a collection list or the dashboard to switch branches. Switching tenants returns you to `main`.
+
+The plugin supplies `branching.scope` automatically. The default ownership field is `tenant`. If you set `tenantField: { name: 'site' }`, use `site` on both your content and the branch record. The following Local API example uses that custom name.
 
 ```ts
 const release = await payload.create({

@@ -82,11 +82,11 @@ test.suite('Branch scopes supplied by a plugin', { config: './config.ts' }, () =
       overrideAccess: false,
       user: { ...user, collection: 'users' },
       branch,
-      collection: 'shared',
+      collection: 'shared-posts',
       data: { title: 'Live' },
     })
     expect(
-      await payload.findByID({ overrideAccess: true, collection: 'shared', id: doc.id }),
+      await payload.findByID({ overrideAccess: true, collection: 'shared-posts', id: doc.id }),
     ).toMatchObject({ title: 'Live' })
   })
 })

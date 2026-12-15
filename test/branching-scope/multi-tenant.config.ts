@@ -12,7 +12,13 @@ export default buildConfigWithDefaults({
       { slug: 'users', auth: true, fields: [] },
       { slug: 'sites', admin: { useAsTitle: 'name' }, fields: [{ name: 'name', type: 'text' }] },
       { slug: 'posts', fields: [{ name: 'title', type: 'text' }] },
+      {
+        slug: 'shared-posts',
+        admin: { useAsTitle: 'title' },
+        fields: [{ name: 'title', type: 'text' }],
+      },
     ],
+    globals: [{ slug: 'site-header', fields: [{ name: 'title', type: 'text' }] }],
     plugins: [
       multiTenantPlugin({
         collections: { posts: {} },
@@ -27,6 +33,16 @@ export default buildConfigWithDefaults({
     for (const name of ['Alpha', 'Bravo']) {
       await payload.create({ collection: 'sites', data: { name }, overrideAccess: true })
     }
+    await payload.create({
+      collection: 'shared-posts',
+      data: { title: 'Announcement for all sites' },
+      overrideAccess: true,
+    })
+    await payload.updateGlobal({
+      slug: 'site-header',
+      data: { title: 'Welcome to Alpha and Bravo' },
+      overrideAccess: true,
+    })
   },
   suite: 'branching-scope',
 })

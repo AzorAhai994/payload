@@ -41,6 +41,8 @@ export type BranchContext = {
   isEnabled: boolean
   /** The relationship to set when creating a branch from the selector. */
   scope?: { fieldName: string; id: number | string }
+  /** Keep the current branch visible when the view does not allow switching. */
+  selectorDisabled?: boolean
   /**
    * Switches the active branch: stores the choice in the user's preferences and
    * re-renders the current view against it.
@@ -65,6 +67,7 @@ export type BranchProviderProps = {
   /** Request origin, including when no serverURL is configured. */
   origin?: string
   scope?: BranchContext['scope']
+  selectorDisabled?: boolean
   /**
    * Set when the request resolved to a branch the user can no longer see, so
    * the stored preference pointing at it can be cleared.
@@ -79,6 +82,7 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
   children,
   origin,
   scope,
+  selectorDisabled,
   staleBranch,
 }) => {
   const {
@@ -260,6 +264,7 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
             branches,
             isEnabled,
             scope,
+            selectorDisabled,
             setBranch,
           }}
         >
