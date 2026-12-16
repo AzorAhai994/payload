@@ -14,7 +14,16 @@ import { entityToStandaloneJSONSchema } from '../configToJSONSchema.js'
 import { filterFieldsByAccess } from './filterFieldsByAccess.js'
 import { sanitizeEntitySchema } from './sanitizeEntitySchema.js'
 
-type InputSchemaOptions = {
+export const getCollectionInputSchema = ({
+  collectionSlug,
+  permissions,
+  req,
+  shouldKeepDeprecatedProperties,
+  shouldKeepNullableContainers,
+}: {
+  collectionSlug: CollectionSlug
+  permissions?: SanitizedCollectionPermission
+  req: PayloadRequest
   /**
    * Keep optional properties marked `deprecated`, which are hidden from agents by default. Pass
    * `true` when validating input, so existing data that still contains them stays valid.
@@ -22,40 +31,28 @@ type InputSchemaOptions = {
   shouldKeepDeprecatedProperties?: boolean
   /** Keep nullable containers and custom field schemas intact for data validation. */
   shouldKeepNullableContainers?: boolean
-}
-
-export const getCollectionInputSchema = ({
-  collectionSlug,
-  permissions,
-  req,
-  ...options
-}: {
-  collectionSlug: CollectionSlug
-  permissions?: SanitizedCollectionPermission
-  req: PayloadRequest
-} & InputSchemaOptions): EntityInputSchema | null => {
+}): EntityInputSchema | null => {
   const collection = req.payload.collections[collectionSlug]?.config
 
   if (!collection) {
     return null
   }
 
-  if (!permissions) {
-    return buildEntityInputSchema({ entity: collection, options, req })
-  }
-
-  const fieldsAllowedByAccess = filterFieldsByAccess({
-    blocks: req.payload.config.blocks,
-    fields: collection.flattenedFields,
-    permissions,
-    shouldExcludeField: ({ create, update }) => !create && !update,
-  })
+  const fields = permissions
+    ? filterFieldsByAccess({
+        blocks: req.payload.config.blocks,
+        fields: collection.flattenedFields,
+        permissions,
+        shouldExcludeField: ({ create, update }) => !create && !update,
+      })
+    : collection.flattenedFields
 
   return buildEntityInputSchema({
     entity: collection,
-    fields: fieldsAllowedByAccess,
-    options,
+    fields,
     req,
+    shouldKeepDeprecatedProperties,
+    shouldKeepNullableContainers,
   })
 }
 
@@ -63,47 +60,56 @@ export const getGlobalInputSchema = ({
   globalSlug,
   permissions,
   req,
-  ...options
+  shouldKeepDeprecatedProperties,
+  shouldKeepNullableContainers,
 }: {
   globalSlug: GlobalSlug
   permissions?: SanitizedGlobalPermission
   req: PayloadRequest
-} & InputSchemaOptions): EntityInputSchema | null => {
+  /**
+   * Keep optional properties marked `deprecated`, which are hidden from agents by default. Pass
+   * `true` when validating input, so existing data that still contains them stays valid.
+   */
+  shouldKeepDeprecatedProperties?: boolean
+  /** Keep nullable containers and custom field schemas intact for data validation. */
+  shouldKeepNullableContainers?: boolean
+}): EntityInputSchema | null => {
   const global = req.payload.config.globals.find((globalConfig) => globalConfig.slug === globalSlug)
 
   if (!global) {
     return null
   }
 
-  if (!permissions) {
-    return buildEntityInputSchema({ entity: global, options, req })
-  }
-
-  const fieldsAllowedByAccess = filterFieldsByAccess({
-    blocks: req.payload.config.blocks,
-    fields: global.flattenedFields,
-    permissions,
-    shouldExcludeField: ({ create, update }) => !create && !update,
-  })
+  const fields = permissions
+    ? filterFieldsByAccess({
+        blocks: req.payload.config.blocks,
+        fields: global.flattenedFields,
+        permissions,
+        shouldExcludeField: ({ create, update }) => !create && !update,
+      })
+    : global.flattenedFields
 
   return buildEntityInputSchema({
     entity: global,
-    fields: fieldsAllowedByAccess,
-    options,
+    fields,
     req,
+    shouldKeepDeprecatedProperties,
+    shouldKeepNullableContainers,
   })
 }
 
 const buildEntityInputSchema = ({
   entity,
-  fields = entity.flattenedFields,
-  options,
+  fields,
   req,
+  shouldKeepDeprecatedProperties,
+  shouldKeepNullableContainers,
 }: {
   entity: SanitizedCollectionConfig | SanitizedGlobalConfig
-  fields?: FlattenedField[]
-  options: InputSchemaOptions
+  fields: FlattenedField[]
   req: PayloadRequest
+  shouldKeepDeprecatedProperties?: boolean
+  shouldKeepNullableContainers?: boolean
 }): EntityInputSchema => {
   // The core schema generator reads flattenedFields from the entity and has no fields argument.
   const entityForSchema = { ...entity, flattenedFields: fields }
@@ -112,9 +118,13 @@ const buildEntityInputSchema = ({
     defaultIDType: req.payload.db.defaultIDType,
     entity: entityForSchema,
     i18n: req.i18n,
-    isToolSchema: !options.shouldKeepNullableContainers,
+    isToolSchema: !shouldKeepNullableContainers,
     variant: 'input',
   }) as unknown as EntityInputSchema
 
-  return sanitizeEntitySchema({ ...options, schema })
+  return sanitizeEntitySchema({
+    schema,
+    shouldKeepDeprecatedProperties,
+    shouldKeepNullableContainers,
+  })
 }
