@@ -87,6 +87,25 @@ export const getInputSchemaFields = (): Field[] => {
       },
     },
     {
+      name: 'location',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://location.json'],
+        schema: {
+          anyOf: [
+            {
+              type: 'object',
+              properties: {
+                coords: { ...coordinateTuple, description: 'Longitude and latitude' },
+              },
+            },
+            { type: 'null' },
+          ],
+        },
+        uri: 'a://location.json',
+      },
+    },
+    {
       name: 'exclusive',
       type: 'json',
       jsonSchema: {

@@ -141,10 +141,12 @@ const collapseNullableType = (schema: JsonSchemaType, isRequired: boolean): void
  */
 const pointFieldsToObjects = ({
   isField = false,
+  isInAnyOf = false,
   schema,
   shouldKeepNullableContainers,
 }: {
   isField?: boolean
+  isInAnyOf?: boolean
   schema: JsonSchemaType
   shouldKeepNullableContainers: boolean
 }): JsonSchemaType => {
@@ -155,7 +157,7 @@ const pointFieldsToObjects = ({
   if (isField && isPointTuple({ schema })) {
     const isNullable = Array.isArray(schema.type) && schema.type.includes('null')
 
-    return {
+    const point: JsonSchemaType = {
       type: isNullable ? ['object', 'null'] : 'object',
       description: schema.description || 'Geographic coordinates (longitude, latitude)',
       properties: {
@@ -164,6 +166,10 @@ const pointFieldsToObjects = ({
       },
       required: ['longitude', 'latitude'],
     }
+
+    // A custom JSON tuple can be nested inside an anyOf branch. Keep both forms
+    // at the field itself so each property can use either representation independently.
+    return isInAnyOf ? { anyOf: [schema, point] } : point
   }
 
   const transformed = { ...schema }
@@ -172,33 +178,35 @@ const pointFieldsToObjects = ({
     transformed.properties = Object.fromEntries(
       Object.entries(schema.properties).map(([key, value]) => [
         key,
-        pointFieldsToObjects({ isField: true, schema: value, shouldKeepNullableContainers }),
+        pointFieldsToObjects({
+          isField: true,
+          isInAnyOf,
+          schema: value,
+          shouldKeepNullableContainers,
+        }),
       ]),
     )
   }
 
-  // An optional JSON field can wrap a custom tuple in anyOf. Validation runs before
-  // the tool converts coordinate objects, so accept both forms and keep the original constraints.
   if (shouldKeepNullableContainers && schema.anyOf) {
-    transformed.anyOf = schema.anyOf.flatMap<boolean | JsonSchemaType>((branch) => {
-      if (typeof branch === 'boolean') {
-        return branch
-      }
-
-      const transformedBranch = pointFieldsToObjects({
-        isField,
-        schema: branch,
-        shouldKeepNullableContainers,
-      })
-
-      return isField && isPointTuple({ schema: branch })
-        ? [branch, transformedBranch]
-        : transformedBranch
-    })
+    transformed.anyOf = schema.anyOf.map((branch) =>
+      typeof branch === 'boolean'
+        ? branch
+        : pointFieldsToObjects({
+            isField,
+            isInAnyOf: true,
+            schema: branch,
+            shouldKeepNullableContainers,
+          }),
+    )
   }
 
   if (schema.items && !Array.isArray(schema.items)) {
-    transformed.items = pointFieldsToObjects({ schema: schema.items, shouldKeepNullableContainers })
+    transformed.items = pointFieldsToObjects({
+      isInAnyOf,
+      schema: schema.items,
+      shouldKeepNullableContainers,
+    })
   }
 
   return transformed
