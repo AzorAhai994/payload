@@ -30,7 +30,7 @@ export const sanitizeEntitySchema = ({
   }
 
   // LLM ergonomics — rewrite point fields from a `[number, number]` tuple into a `{ longitude, latitude }` object.
-  result = pointFieldsToObjects({ schema: result })
+  result = pointFieldsToObjects({ schema: result, shouldKeepNullableContainers })
 
   // LLM ergonomics — hide optional properties marked `deprecated` (e.g. Lexical's node `version`).
   if (!shouldKeepDeprecatedProperties) {
@@ -142,23 +142,17 @@ const collapseNullableType = (schema: JsonSchemaType, isRequired: boolean): void
 const pointFieldsToObjects = ({
   isField = false,
   schema,
+  shouldKeepNullableContainers,
 }: {
   isField?: boolean
   schema: JsonSchemaType
+  shouldKeepNullableContainers: boolean
 }): JsonSchemaType => {
   if (!schema || typeof schema !== 'object') {
     return schema
   }
 
-  const isArrayType =
-    schema.type === 'array' || (Array.isArray(schema.type) && schema.type.includes('array'))
-  if (
-    isField &&
-    isArrayType &&
-    Array.isArray(schema.items) &&
-    schema.items.length === 2 &&
-    schema.items.every((item) => item && typeof item === 'object' && item.type === 'number')
-  ) {
+  if (isField && isPointTuple({ schema })) {
     const isNullable = Array.isArray(schema.type) && schema.type.includes('null')
 
     return {
@@ -178,24 +172,43 @@ const pointFieldsToObjects = ({
     transformed.properties = Object.fromEntries(
       Object.entries(schema.properties).map(([key, value]) => [
         key,
-        pointFieldsToObjects({ isField: true, schema: value }),
+        pointFieldsToObjects({ isField: true, schema: value, shouldKeepNullableContainers }),
       ]),
     )
   }
 
-  // A nullable field can wrap its tuple in anyOf. Each branch still describes the same field.
-  if (schema.anyOf) {
-    transformed.anyOf = schema.anyOf.map((branch) =>
-      typeof branch === 'boolean' ? branch : pointFieldsToObjects({ isField, schema: branch }),
-    )
+  // An optional JSON field can wrap a custom tuple in anyOf. Validation runs before
+  // the tool converts coordinate objects, so accept both forms and keep the original constraints.
+  if (shouldKeepNullableContainers && schema.anyOf) {
+    transformed.anyOf = schema.anyOf.flatMap<boolean | JsonSchemaType>((branch) => {
+      if (typeof branch === 'boolean') {
+        return branch
+      }
+
+      const transformedBranch = pointFieldsToObjects({
+        isField,
+        schema: branch,
+        shouldKeepNullableContainers,
+      })
+
+      return isField && isPointTuple({ schema: branch })
+        ? [branch, transformedBranch]
+        : transformedBranch
+    })
   }
 
   if (schema.items && !Array.isArray(schema.items)) {
-    transformed.items = pointFieldsToObjects({ schema: schema.items })
+    transformed.items = pointFieldsToObjects({ schema: schema.items, shouldKeepNullableContainers })
   }
 
   return transformed
 }
+
+const isPointTuple = ({ schema }: { schema: JsonSchemaType }): boolean =>
+  (schema.type === 'array' || (Array.isArray(schema.type) && schema.type.includes('array'))) &&
+  Array.isArray(schema.items) &&
+  schema.items.length === 2 &&
+  schema.items.every((item) => item && typeof item === 'object' && item.type === 'number')
 
 /**
  * **LLM ergonomics.** Removes optional properties marked `deprecated`, so the model never has to

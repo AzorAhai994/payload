@@ -58,6 +58,12 @@ export const getInputSchemaFields = (): Field[] => {
     schema: { type: 'object', properties: { count: { type: 'number' } } },
     uri: 'a://settings.json',
   }
+  const coordinateTuple = {
+    type: 'array',
+    items: [{ type: 'number' }, { type: 'number' }],
+    maxItems: 2,
+    minItems: 2,
+  } satisfies NonNullable<JSONField['jsonSchema']>['schema']
 
   return [
     { name: 'rows', type: 'array', fields: [{ name: 'label', type: 'text', required: true }] },
@@ -67,13 +73,17 @@ export const getInputSchemaFields = (): Field[] => {
       type: 'json',
       jsonSchema: {
         fileMatch: ['a://coordinates.json'],
-        schema: {
-          type: 'array',
-          items: [{ type: 'number' }, { type: 'number' }],
-          maxItems: 2,
-          minItems: 2,
-        },
+        schema: coordinateTuple,
         uri: 'a://coordinates.json',
+      },
+    },
+    {
+      name: 'nullableCoordinates',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://nullable-coordinates.json'],
+        schema: { anyOf: [coordinateTuple, { type: 'null' }] },
+        uri: 'a://nullable-coordinates.json',
       },
     },
     {

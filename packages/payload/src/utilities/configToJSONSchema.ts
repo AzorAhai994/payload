@@ -1985,7 +1985,7 @@ const schemaIncludesNull = ({ schema }: { schema: boolean | JSONSchema4 }): bool
     return false
   }
 
-  if (schema.$ref || schema.not || schema.allOf || schema.if) {
+  if (schema.$ref || schema.not || schema.allOf || schema.if !== undefined) {
     return undefined
   }
 

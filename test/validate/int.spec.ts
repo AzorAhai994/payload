@@ -131,32 +131,43 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
       ).not.toThrow()
     })
 
-    test('should accept the coordinate object shown in the tool schema', async ({ payload }) => {
+    test.for([
+      { field: 'coordinates', value: [10, 20] },
+      { field: 'coordinates', value: { latitude: 20, longitude: 10 } },
+      { field: 'nullableCoordinates', value: [10, 20] },
+      { field: 'nullableCoordinates', value: { latitude: 20, longitude: 10 } },
+    ])('should accept $value for $field', async ({ field, value }, { payload }) => {
       const req = await createPayloadRequest({ payload })
-      const coordinates = { latitude: 20, longitude: 10 }
 
-      expect(() => validate({ data: { ...requiredData, coordinates }, req })).not.toThrow()
+      expect(() => validate({ data: { ...requiredData, [field]: value }, req })).not.toThrow()
     })
 
-    test.for(['rows', 'metadata', 'settings', 'content', 'coordinates', 'exclusive'])(
-      'should accept null for optional %s',
-      async (field, { payload }) => {
-        const req = await createPayloadRequest({ payload })
+    test.for([
+      'rows',
+      'metadata',
+      'settings',
+      'content',
+      'coordinates',
+      'nullableCoordinates',
+      'exclusive',
+    ])('should accept null for optional %s', async (field, { payload }) => {
+      const req = await createPayloadRequest({ payload })
 
-        expect(() => validate({ data: { ...requiredData, [field]: null }, req })).not.toThrow()
-      },
-    )
+      expect(() => validate({ data: { ...requiredData, [field]: null }, req })).not.toThrow()
+    })
 
     test.for([
       { field: 'rows', value: [{ label: 42 }] },
       { field: 'metadata', value: { count: 'invalid' } },
       { field: 'coordinates', value: { latitude: 20, longitude: 'invalid' } },
+      { field: 'coordinates', value: [10, 'invalid'] },
+      { field: 'nullableCoordinates', value: [10] },
       { field: 'exclusive', value: 42 },
       { field: 'settings', value: { count: 'invalid' } },
       { field: 'content', value: { root: { children: 'invalid' } } },
       { field: 'requiredSettings', value: null },
       { field: 'requiredContent', value: null },
-    ])('should reject invalid $field', async ({ field, value }, { payload }) => {
+    ])('should reject invalid $value for $field', async ({ field, value }, { payload }) => {
       const req = await createPayloadRequest({ payload })
 
       expect(() => validate({ data: { ...requiredData, [field]: value }, req })).toThrow(
@@ -175,6 +186,12 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
         coordinates: {
           type: 'object',
           properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+        },
+        nullableCoordinates: {
+          anyOf: [
+            { type: 'array', items: [{ type: 'number' }, { type: 'number' }] },
+            { type: 'null' },
+          ],
         },
         rows: { type: 'array' },
         metadata: { type: 'object' },

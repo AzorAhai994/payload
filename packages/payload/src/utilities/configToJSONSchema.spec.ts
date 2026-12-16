@@ -1437,28 +1437,44 @@ describe('configToJSONSchema', () => {
   })
 
   it.each([
-    { name: 'no matches', oneOf: [{ type: 'object' }, { type: 'string' }], shouldWrap: true },
-    { name: 'one match', oneOf: [{ type: 'object' }, { type: 'null' }], shouldWrap: false },
     {
-      name: 'two matches',
-      oneOf: [{ type: ['object', 'null'] }, { type: 'null' }],
+      name: 'oneOf with no matches',
+      schema: { oneOf: [{ type: 'object' }, { type: 'string' }] },
       shouldWrap: true,
     },
-    { name: 'an unconstrained branch', oneOf: [{}, { type: 'null' }], shouldWrap: true },
     {
-      name: 'a constrained nullable type',
-      oneOf: [{ type: ['string', 'null'], enum: ['x'] }, { type: 'null' }],
+      name: 'oneOf with one match',
+      schema: { oneOf: [{ type: 'object' }, { type: 'null' }] },
       shouldWrap: false,
     },
     {
-      name: 'an unresolved reference',
-      oneOf: [{ $ref: '#/$defs/Other' }, { type: 'null' }],
+      name: 'oneOf with two matches',
+      schema: { oneOf: [{ type: ['object', 'null'] }, { type: 'null' }] },
       shouldWrap: true,
     },
-  ] satisfies { name: string; oneOf: JSONSchema4[]; shouldWrap: boolean }[])(
-    'should handle null in an optional JSON oneOf with $name',
-    ({ oneOf, shouldWrap }) => {
-      const schema = { oneOf }
+    {
+      name: 'oneOf with an unconstrained branch',
+      schema: { oneOf: [{}, { type: 'null' }] },
+      shouldWrap: true,
+    },
+    {
+      name: 'oneOf with a constrained nullable type',
+      schema: { oneOf: [{ type: ['string', 'null'], enum: ['x'] }, { type: 'null' }] },
+      shouldWrap: false,
+    },
+    {
+      name: 'oneOf with an unresolved reference',
+      schema: { oneOf: [{ $ref: '#/$defs/Other' }, { type: 'null' }] },
+      shouldWrap: true,
+    },
+    {
+      name: 'a false if condition',
+      schema: { if: false, else: { type: 'object' } },
+      shouldWrap: true,
+    },
+  ] satisfies { name: string; schema: JSONSchema4; shouldWrap: boolean }[])(
+    'should handle null in an optional JSON input with $name',
+    ({ schema, shouldWrap }) => {
       const { properties } = fieldsToJSONSchema({
         collectionIDFieldTypes: {},
         fields: [
