@@ -3,6 +3,7 @@ import { compile } from 'json-schema-to-typescript'
 import { describe, it, expect } from 'vitest'
 
 import type { Config } from '../config/types.js'
+import type { Block, BlocksField, JSONField, RichTextField } from '../fields/config/types.js'
 
 import { sanitizeConfig } from '../config/sanitize.js'
 import {
@@ -10,7 +11,6 @@ import {
   entityToStandaloneJSONSchema,
   registerBlockInterface,
 } from './configToJSONSchema.js'
-import type { Block, BlocksField, RichTextField } from '../fields/config/types.js'
 
 describe('configToJSONSchema', () => {
   it('should generate never for empty supported timezones', async () => {
@@ -255,7 +255,7 @@ describe('configToJSONSchema', () => {
   })
 
   it('should share one definition, titled after it, for json fields with the same interfaceName', () => {
-    const jsonField = {
+    const jsonField: JSONField = {
       name: 'settings',
       type: 'json',
       interfaceName: 'SharedSettings',
@@ -264,24 +264,28 @@ describe('configToJSONSchema', () => {
         schema: { type: 'object', title: 'Settings' },
         uri: 'a://b',
       },
-    } as const
+    }
     // @ts-expect-error partial config
     const config: Config = {
       collections: [
         { slug: 'posts', fields: [jsonField] },
-        { slug: 'pages', fields: [jsonField] },
+        { slug: 'pages', fields: [{ ...jsonField, required: true }] },
       ],
+      typescript: { generateInputTypes: true },
     }
 
     const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
 
     // json-schema-to-typescript names a type after its `title`, ahead of its $defs key.
     expect(schema?.$defs?.SharedSettings).toStrictEqual({ type: 'object', title: 'SharedSettings' })
-    for (const slug of ['posts', 'pages']) {
-      expect((schema?.$defs?.[slug] as JSONSchema4).properties!.settings).toStrictEqual({
-        $ref: '#/$defs/SharedSettings',
-      })
+    const reference = { $ref: '#/$defs/SharedSettings' }
+
+    for (const slug of ['posts', 'pages', 'pages_input']) {
+      expect(schema.$defs?.[slug]?.properties?.settings).toStrictEqual(reference)
     }
+    expect(schema.$defs?.posts_input?.properties?.settings).toStrictEqual({
+      anyOf: [reference, { type: 'null' }],
+    })
   })
 
   it('passes the variant to field-level jsonSchema transforms', () => {
@@ -578,6 +582,7 @@ describe('configToJSONSchema', () => {
     }
 
     const config: Partial<Config> = {
+      typescript: { generateInputTypes: true },
       collections: [
         {
           slug: 'test',
@@ -619,6 +624,9 @@ describe('configToJSONSchema', () => {
       },
       required: ['id'],
       title: 'Test',
+    })
+    expect(schema?.$defs?.test_input?.properties?.jsonWithSchema).toStrictEqual({
+      anyOf: [customSchema, { type: 'null' }],
     })
   })
 
@@ -1392,5 +1400,74 @@ describe('configToJSONSchema', () => {
 
     // Doesn't pull in unrelated collections.
     expect(schema.$defs?.other).toBeUndefined()
+  })
+
+  it('should transform optional rich text before making the input nullable', () => {
+    const content: RichTextField = {
+      name: 'content',
+      type: 'richText',
+      editor: {
+        CellComponent: '',
+        FieldComponent: '',
+        jsonSchema: () => ({ type: 'object', properties: { root: { type: 'string' } } }),
+        validate: () => true,
+      },
+      jsonSchema: [
+        ({ jsonSchema }) => {
+          jsonSchema.properties!.root = { type: 'string', description: 'Transformed root' }
+          return jsonSchema
+        },
+      ],
+    }
+    const config = sanitizeConfig({
+      collections: [{ slug: 'posts', fields: [content] }],
+      typescript: { generateInputTypes: true },
+    } as Config)
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+    const transformed = {
+      type: 'object',
+      properties: { root: { type: 'string', description: 'Transformed root' } },
+    }
+
+    expect(jsonSchema.$defs?.posts?.properties?.content).toStrictEqual(transformed)
+    expect(jsonSchema.$defs?.posts_input?.properties?.content).toStrictEqual({
+      anyOf: [transformed, { type: 'null' }],
+    })
+  })
+
+  it('should preserve already nullable JSON and rich text schemas', () => {
+    const metadata: JSONSchema4 = { anyOf: [{ type: 'object' }, { type: 'null' }] }
+    const content: JSONSchema4 = { type: ['object', 'null'] }
+    const config = sanitizeConfig({
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'metadata',
+              type: 'json',
+              jsonSchema: { fileMatch: ['a://b'], schema: metadata, uri: 'a://b' },
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: {
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: () => content,
+                validate: () => true,
+              },
+            },
+          ],
+        },
+      ],
+      typescript: { generateInputTypes: true },
+    } as Config)
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+
+    for (const definition of ['posts', 'posts_input']) {
+      expect(jsonSchema.$defs?.[definition]?.properties?.metadata).toStrictEqual(metadata)
+      expect(jsonSchema.$defs?.[definition]?.properties?.content).toStrictEqual(content)
+    }
   })
 })

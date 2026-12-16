@@ -403,6 +403,8 @@ export type FieldsToJSONSchemaArgs = {
   i18n?: I18n
   /** Allows you to define new top-level interfaces that can be re-used in the output schema. */
   interfaceNameDefinitions: Map<string, JSONSchema4>
+  /** Tools convey optionality by omission and do not need extra null unions. */
+  isToolSchema?: boolean
   /**
    * Allows you to append raw TS source to `payload-types.ts`. Identical
    * strings de-dupe naturally, so the same helper written from many fields
@@ -419,6 +421,7 @@ export function fieldsToJSONSchema({
   forceInlineBlocks,
   i18n,
   interfaceNameDefinitions,
+  isToolSchema = false,
   typeStringDefinitions,
   variant = 'output',
 }: FieldsToJSONSchemaArgs): {
@@ -490,6 +493,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  isToolSchema,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -531,6 +535,7 @@ export function fieldsToJSONSchema({
                         forceInlineBlocks,
                         i18n,
                         interfaceNameDefinitions,
+                        isToolSchema,
                         typeStringDefinitions,
                         variant,
                       })
@@ -590,6 +595,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  isToolSchema,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -917,6 +923,7 @@ export function fieldsToJSONSchema({
                 forceInlineBlocks,
                 i18n,
                 interfaceNameDefinitions,
+                isToolSchema,
                 typeStringDefinitions,
                 variant,
               }),
@@ -960,6 +967,21 @@ export function fieldsToJSONSchema({
           if (isRequired && !isOptionalOnInput && fieldSchema.required !== false) {
             requiredFieldNames.add(field.name)
           }
+
+          // Let transforms see the original editor schema. Keep nullability on the field
+          // so required and optional JSON fields can share the same definition.
+          if (
+            variant === 'input' &&
+            !isToolSchema &&
+            !isRequired &&
+            (field.type === 'json' || field.type === 'richText')
+          ) {
+            const schema = field.type === 'json' ? field.jsonSchema?.schema : fieldSchema
+            if (schema && !schemaIncludesNull({ schema })) {
+              fieldSchema = { anyOf: [fieldSchema, { type: 'null' }] }
+            }
+          }
+
           fieldSchemas.set(field.name, fieldSchema)
         }
 
@@ -981,6 +1003,7 @@ export function entityToJSONSchema(
   i18n?: I18n,
   forceInlineBlocks?: boolean,
   variant: SchemaVariant = 'output',
+  { isToolSchema = false }: { isToolSchema?: boolean } = {},
 ): JSONSchema4 {
   if (!collectionIDFieldTypes) {
     collectionIDFieldTypes = getCollectionIDFieldTypes({ config, defaultIDType })
@@ -1052,6 +1075,7 @@ export function entityToJSONSchema(
     forceInlineBlocks,
     i18n,
     interfaceNameDefinitions,
+    isToolSchema,
     typeStringDefinitions,
     variant,
   })
@@ -1100,12 +1124,14 @@ export function entityToStandaloneJSONSchema({
   defaultIDType,
   entity,
   i18n,
+  isToolSchema,
   variant = 'output',
 }: {
   config: SanitizedConfig
   defaultIDType: 'number' | 'text'
   entity: SanitizedCollectionConfig | SanitizedGlobalConfig
   i18n?: I18n
+  isToolSchema?: boolean
   variant?: SchemaVariant
 }): JSONSchema4 {
   const definitions = new Map<string, JSONSchema4>()
@@ -1121,6 +1147,7 @@ export function entityToStandaloneJSONSchema({
     i18n,
     true, // forceInlineBlocks
     variant,
+    { isToolSchema },
   )
 
   // Timezone fields `$ref` supportedTimezones, which lives on the root config schema, so add it here.
@@ -1936,3 +1963,10 @@ export function configToJSONSchema(
 
   return { jsonSchema, typeStringDefinitions }
 }
+
+/** Avoid duplicate null unions in editor-provided and custom JSON schemas. */
+const schemaIncludesNull = ({ schema }: { schema: JSONSchema4 }): boolean =>
+  schema.type === 'null' ||
+  (Array.isArray(schema.type) && schema.type.includes('null')) ||
+  Boolean(schema.anyOf?.some((child) => schemaIncludesNull({ schema: child }))) ||
+  Boolean(schema.oneOf?.some((child) => schemaIncludesNull({ schema: child })))
