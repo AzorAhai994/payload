@@ -9,6 +9,7 @@ import { sanitizeConfig } from '../config/sanitize.js'
 import {
   configToJSONSchema,
   entityToStandaloneJSONSchema,
+  fieldsToJSONSchema,
   registerBlockInterface,
 } from './configToJSONSchema.js'
 
@@ -1434,6 +1435,49 @@ describe('configToJSONSchema', () => {
       anyOf: [transformed, { type: 'null' }],
     })
   })
+
+  it.each([
+    { name: 'no matches', oneOf: [{ type: 'object' }, { type: 'string' }], shouldWrap: true },
+    { name: 'one match', oneOf: [{ type: 'object' }, { type: 'null' }], shouldWrap: false },
+    {
+      name: 'two matches',
+      oneOf: [{ type: ['object', 'null'] }, { type: 'null' }],
+      shouldWrap: true,
+    },
+    { name: 'an unconstrained branch', oneOf: [{}, { type: 'null' }], shouldWrap: true },
+    {
+      name: 'a constrained nullable type',
+      oneOf: [{ type: ['string', 'null'], enum: ['x'] }, { type: 'null' }],
+      shouldWrap: false,
+    },
+    {
+      name: 'an unresolved reference',
+      oneOf: [{ $ref: '#/$defs/Other' }, { type: 'null' }],
+      shouldWrap: true,
+    },
+  ] satisfies { name: string; oneOf: JSONSchema4[]; shouldWrap: boolean }[])(
+    'should handle null in an optional JSON oneOf with $name',
+    ({ oneOf, shouldWrap }) => {
+      const schema = { oneOf }
+      const { properties } = fieldsToJSONSchema({
+        collectionIDFieldTypes: {},
+        fields: [
+          {
+            name: 'metadata',
+            type: 'json',
+            jsonSchema: { fileMatch: ['a://b'], schema, uri: 'a://b' },
+          },
+        ],
+        interfaceNameDefinitions: new Map(),
+        typeStringDefinitions: new Set(),
+        variant: 'input',
+      })
+
+      expect(properties.metadata).toStrictEqual(
+        shouldWrap ? { anyOf: [schema, { type: 'null' }] } : schema,
+      )
+    },
+  )
 
   it('should preserve already nullable JSON and rich text schemas', () => {
     const metadata: JSONSchema4 = { anyOf: [{ type: 'object' }, { type: 'null' }] }

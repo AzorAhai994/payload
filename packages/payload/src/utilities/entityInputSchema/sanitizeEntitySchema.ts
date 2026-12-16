@@ -30,7 +30,7 @@ export const sanitizeEntitySchema = ({
   }
 
   // LLM ergonomics — rewrite point fields from a `[number, number]` tuple into a `{ longitude, latitude }` object.
-  result = pointFieldsToObjects(result)
+  result = pointFieldsToObjects({ schema: result })
 
   // LLM ergonomics — hide optional properties marked `deprecated` (e.g. Lexical's node `version`).
   if (!shouldKeepDeprecatedProperties) {
@@ -139,54 +139,59 @@ const collapseNullableType = (schema: JsonSchemaType, isRequired: boolean): void
  * { type: 'array', items: [{ type: 'number' }, { type: 'number' }] }
  * → { type: 'object', properties: { longitude: { type: 'number' }, latitude: { type: 'number' } }, required: ['longitude', 'latitude'] }
  */
-const pointFieldsToObjects = (schema: JsonSchemaType): JsonSchemaType => {
+const pointFieldsToObjects = ({
+  isField = false,
+  schema,
+}: {
+  isField?: boolean
+  schema: JsonSchemaType
+}): JsonSchemaType => {
   if (!schema || typeof schema !== 'object') {
     return schema
   }
 
+  const isArrayType =
+    schema.type === 'array' || (Array.isArray(schema.type) && schema.type.includes('array'))
+  if (
+    isField &&
+    isArrayType &&
+    Array.isArray(schema.items) &&
+    schema.items.length === 2 &&
+    schema.items.every((item) => item && typeof item === 'object' && item.type === 'number')
+  ) {
+    const isNullable = Array.isArray(schema.type) && schema.type.includes('null')
+
+    return {
+      type: isNullable ? ['object', 'null'] : 'object',
+      description: schema.description || 'Geographic coordinates (longitude, latitude)',
+      properties: {
+        latitude: { type: 'number', description: 'Latitude coordinate' },
+        longitude: { type: 'number', description: 'Longitude coordinate' },
+      },
+      required: ['longitude', 'latitude'],
+    }
+  }
+
   const transformed = { ...schema }
 
-  if (transformed.properties && typeof transformed.properties === 'object') {
+  if (schema.properties) {
     transformed.properties = Object.fromEntries(
-      Object.entries(transformed.properties).map(([key, value]) => {
-        if (!value || typeof value !== 'object') {
-          return [key, value]
-        }
-        const isArrayType =
-          value.type === 'array' || (Array.isArray(value.type) && value.type.includes('array'))
-        const isPointField =
-          isArrayType &&
-          Array.isArray(value.items) &&
-          value.items.length === 2 &&
-          value.items.every((item) => item && typeof item === 'object' && item.type === 'number')
-
-        if (isPointField) {
-          const isNullable = Array.isArray(value.type) && value.type.includes('null')
-          return [
-            key,
-            {
-              type: isNullable ? ['object', 'null'] : 'object',
-              description: value.description || 'Geographic coordinates (longitude, latitude)',
-              properties: {
-                latitude: { type: 'number', description: 'Latitude coordinate' },
-                longitude: { type: 'number', description: 'Longitude coordinate' },
-              },
-              required: ['longitude', 'latitude'],
-            },
-          ]
-        }
-
-        return [key, pointFieldsToObjects(value)]
-      }),
+      Object.entries(schema.properties).map(([key, value]) => [
+        key,
+        pointFieldsToObjects({ isField: true, schema: value }),
+      ]),
     )
   }
 
-  if (
-    transformed.items &&
-    typeof transformed.items === 'object' &&
-    !Array.isArray(transformed.items)
-  ) {
-    transformed.items = pointFieldsToObjects(transformed.items)
+  // A nullable field can wrap its tuple in anyOf. Each branch still describes the same field.
+  if (schema.anyOf) {
+    transformed.anyOf = schema.anyOf.map((branch) =>
+      typeof branch === 'boolean' ? branch : pointFieldsToObjects({ isField, schema: branch }),
+    )
+  }
+
+  if (schema.items && !Array.isArray(schema.items)) {
+    transformed.items = pointFieldsToObjects({ schema: schema.items })
   }
 
   return transformed

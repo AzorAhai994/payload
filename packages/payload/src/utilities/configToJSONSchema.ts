@@ -841,6 +841,7 @@ export function fieldsToJSONSchema({
                   i18n,
                   interfaceNameDefinitions,
                   isRequired,
+                  isToolSchema,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -1964,9 +1965,43 @@ export function configToJSONSchema(
   return { jsonSchema, typeStringDefinitions }
 }
 
-/** Avoid duplicate null unions in editor-provided and custom JSON schemas. */
-const schemaIncludesNull = ({ schema }: { schema: JSONSchema4 }): boolean =>
-  schema.type === 'null' ||
-  (Array.isArray(schema.type) && schema.type.includes('null')) ||
-  Boolean(schema.anyOf?.some((child) => schemaIncludesNull({ schema: child }))) ||
-  Boolean(schema.oneOf?.some((child) => schemaIncludesNull({ schema: child })))
+/**
+ * Skip the null wrapper only for schemas known to accept null. An unresolved branch
+ * could be a second match in a oneOf, so keep it distinct from a definite rejection.
+ */
+const schemaIncludesNull = ({ schema }: { schema: boolean | JSONSchema4 }): boolean | undefined => {
+  if (typeof schema === 'boolean') {
+    return schema
+  }
+
+  const hasNullType =
+    schema.type === 'null' || (Array.isArray(schema.type) && schema.type.includes('null'))
+
+  if (
+    (schema.type && !hasNullType) ||
+    (schema.enum && !schema.enum.includes(null)) ||
+    ('const' in schema && schema.const !== null)
+  ) {
+    return false
+  }
+
+  if (schema.$ref || schema.not || schema.allOf || schema.if) {
+    return undefined
+  }
+
+  if (schema.anyOf) {
+    const matches = schema.anyOf.map((child) => schemaIncludesNull({ schema: child }))
+
+    if (!matches.includes(true)) {
+      return matches.includes(undefined) ? undefined : false
+    }
+  }
+
+  if (schema.oneOf) {
+    const matches = schema.oneOf.map((child) => schemaIncludesNull({ schema: child }))
+
+    return matches.includes(undefined) ? undefined : matches.filter(Boolean).length === 1
+  }
+
+  return true
+}

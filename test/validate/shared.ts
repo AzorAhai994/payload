@@ -62,6 +62,29 @@ export const getInputSchemaFields = (): Field[] => {
   return [
     { name: 'rows', type: 'array', fields: [{ name: 'label', type: 'text', required: true }] },
     { name: 'metadata', type: 'json', jsonSchema },
+    {
+      name: 'coordinates',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://coordinates.json'],
+        schema: {
+          type: 'array',
+          items: [{ type: 'number' }, { type: 'number' }],
+          maxItems: 2,
+          minItems: 2,
+        },
+        uri: 'a://coordinates.json',
+      },
+    },
+    {
+      name: 'exclusive',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://exclusive.json'],
+        schema: { oneOf: [{ type: ['object', 'null'] }, { type: 'null' }] },
+        uri: 'a://exclusive.json',
+      },
+    },
     { name: 'settings', type: 'json', interfaceName: 'Settings', jsonSchema },
     {
       name: 'requiredSettings',

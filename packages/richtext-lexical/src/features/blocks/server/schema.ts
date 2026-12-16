@@ -90,6 +90,7 @@ const buildBlockFieldsSchema = (
         fields: flattened,
         i18n: args.i18n,
         interfaceNameDefinitions: args.interfaceNameDefinitions,
+        isToolSchema: args.isToolSchema,
         typeStringDefinitions: args.typeStringDefinitions,
         variant: args.variant,
       })

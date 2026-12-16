@@ -49,6 +49,7 @@ export const getFieldToJSONSchema: (args: {
     field,
     i18n,
     interfaceNameDefinitions,
+    isToolSchema,
     typeStringDefinitions,
     variant = 'output',
   }) => {
@@ -70,6 +71,7 @@ export const getFieldToJSONSchema: (args: {
       field,
       i18n,
       interfaceNameDefinitions,
+      isToolSchema,
       nodeUnionName: NODE_UNION_NAME_PLACEHOLDER,
       typeStringDefinitions,
       variant,

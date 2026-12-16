@@ -121,6 +121,7 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
           data: {
             ...requiredData,
             content: buildEditorState({ text: 'Optional content' }),
+            exclusive: {},
             metadata: { count: 2 },
             rows: [{ label: 'Category' }],
             settings: { count: 3 },
@@ -130,7 +131,14 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
       ).not.toThrow()
     })
 
-    test.for(['rows', 'metadata', 'settings', 'content'])(
+    test('should accept the coordinate object shown in the tool schema', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const coordinates = { latitude: 20, longitude: 10 }
+
+      expect(() => validate({ data: { ...requiredData, coordinates }, req })).not.toThrow()
+    })
+
+    test.for(['rows', 'metadata', 'settings', 'content', 'coordinates', 'exclusive'])(
       'should accept null for optional %s',
       async (field, { payload }) => {
         const req = await createPayloadRequest({ payload })
@@ -142,6 +150,8 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
     test.for([
       { field: 'rows', value: [{ label: 42 }] },
       { field: 'metadata', value: { count: 'invalid' } },
+      { field: 'coordinates', value: { latitude: 20, longitude: 'invalid' } },
+      { field: 'exclusive', value: 42 },
       { field: 'settings', value: { count: 'invalid' } },
       { field: 'content', value: { root: { children: 'invalid' } } },
       { field: 'requiredSettings', value: null },
@@ -162,12 +172,28 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
           : getGlobalInputSchema({ globalSlug: inputSchemaGlobalSlug, req })
 
       expect(schema?.properties).toMatchObject({
+        coordinates: {
+          type: 'object',
+          properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+        },
         rows: { type: 'array' },
         metadata: { type: 'object' },
         settings: { $ref: expect.any(String) },
         content: { $ref: expect.any(String) },
       })
       expect(schema?.properties?.content).toEqual(schema?.properties?.requiredContent)
+    })
+  })
+
+  test('should reuse a named group in the collection input schema and Lexical blocks, links and uploads', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload })
+    const schema = getCollectionInputSchema({ collectionSlug: inputSchemaCollectionSlug, req })
+
+    expect(schema?.properties?.meta).toEqual({ $ref: '#/$defs/InputMetaInput' })
+    expect(schema?.$defs?.InputMetaInput).toMatchObject({
+      properties: { details: { type: 'object' } },
     })
   })
 
