@@ -43,6 +43,7 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
   },
   defaultPopulate: {
     ...defaultCollection?.defaultPopulate,
+    frontendURL: true,
     title: true,
     slug: true,
     variantOptions: true,

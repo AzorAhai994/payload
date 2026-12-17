@@ -35,11 +35,7 @@ export const PayloadRedirects: React.FC<Props> = async ({ disableNotFound, url }
               disableErrors: true,
             })
 
-      const redirectUrl = document
-        ? await payload.generateFrontendURL({ collection: reference.relationTo, doc: document })
-        : null
-
-      if (redirectUrl) redirect(redirectUrl)
+      if (document?.frontendURL) redirect(document.frontendURL)
     }
   }
 

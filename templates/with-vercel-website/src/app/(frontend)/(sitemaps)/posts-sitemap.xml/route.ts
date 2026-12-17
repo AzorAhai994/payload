@@ -24,6 +24,7 @@ const getPostsSitemap = unstable_cache(
         },
       },
       select: {
+        frontendURL: true,
         slug: true,
         updatedAt: true,
       },
@@ -31,15 +32,10 @@ const getPostsSitemap = unstable_cache(
 
     const dateFallback = new Date().toISOString()
 
-    const sitemap = await Promise.all(
-      results.docs.map(async (post) => ({
-        loc: await payload.generateFrontendURL({ collection: 'posts', doc: post }),
-        lastmod: post.updatedAt || dateFallback,
-      })),
-    )
-
-    return sitemap.flatMap(({ loc, lastmod }) =>
-      loc ? [{ loc: `${SITE_URL}${loc}`, lastmod }] : [],
+    return results.docs.flatMap((post) =>
+      post.frontendURL
+        ? [{ loc: `${SITE_URL}${post.frontendURL}`, lastmod: post.updatedAt || dateFallback }]
+        : [],
     )
   },
   ['posts-sitemap'],
